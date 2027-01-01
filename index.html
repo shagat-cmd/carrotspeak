@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carrot Speak</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Outfit:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- Tone.js (効果音用) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    <!-- canvas-confetti (紙吹雪用) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans JP', 'Outfit', sans-serif;
+            background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 50%, #fef3c7 100%);
+            min-height: 100vh;
+        }
+        .font-display {
+            font-family: 'Outfit', 'Noto Sans JP', sans-serif;
+        }
+        /* ニンジンキャラクターのスプライト表示枠（縦横比はJSで自動調整） */
+        .sprite-container {
+            width: 180px;
+            height: 180px;
+            background-image: url('https://lh3.googleusercontent.com/d/1uOpBi8knS1AFzc6PYREKo8XrDF7rtG7X');
+            background-size: 600% 500%;
+            background-repeat: no-repeat;
+            border-radius: 1.5rem;
+            margin: 0 auto;
+            transition: background-position 0.3s ease;
+            filter: drop-shadow(0 10px 15px rgba(234, 88, 12, 0.18));
+            animation: carrot-sway 3.5s ease-in-out infinite;
+            transform-origin: bottom center;
+        }
+        @keyframes carrot-sway {
+            0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+            50% { transform: translateY(-6px) rotate(1.5deg); }
+        }
+        .sprite-container:hover {
+            animation-play-state: paused;
+            transform: scale(1.04);
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .recording-active {
+            animation: pulse-ring 1.5s infinite;
+            background-color: #ef4444 !important;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(251, 146, 60, 0.25);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- ヘッダー -->
+    <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-orange-100 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <button id="carrot-logo-btn" type="button" class="text-3xl cursor-pointer select-none focus:outline-none" title="Carrot Speak">
+                    🥕
+                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="font-display text-xl sm:text-2xl font-black text-orange-600 tracking-tight">Carrot Speak</h1>
+                    <span id="school-badge-btn" class="text-xs font-bold text-orange-700 bg-orange-100 px-2.5 py-0.5 rounded-full border border-orange-200 cursor-pointer select-none">
+                        致道館高校英語科
+                    </span>
+                </div>
+            </div>
+            <button id="logout-btn" type="button" class="hidden text-xs font-bold text-slate-500 hover:text-orange-600 px-3 py-1.5 rounded-full border border-slate-200 hover:border-orange-200 bg-white transition">
+                <i class="fa-solid fa-right-from-bracket mr-1"></i>切替
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4 py-6 sm:py-8">
+
+        <!-- ユーザー登録画面 -->
+        <section id="login-view" class="max-w-md mx-auto glass-card rounded-3xl p-6 sm:p-8 shadow-xl">
+            <div class="text-center mb-6">
+                <div class="text-5xl mb-2">🌱</div>
+                <h2 class="text-xl font-black text-slate-800">ユーザー登録 / ログイン</h2>
+                <p class="text-sm text-slate-500 mt-1">毎日音読して、キミだけのニンジンを育てよう！</p>
+            </div>
+            <form id="login-form" class="space-y-4">
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">年次</label>
+                        <select id="grade-input" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-orange-400">
+                            <option value="1">1年</option>
+                            <option value="2">2年</option>
+                            <option value="3">3年</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">クラス</label>
+                        <select id="class-input" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-orange-400">
+                            <option value="1">1組</option>
+                            <option value="2">2組</option>
+                            <option value="3">3組</option>
+                            <option value="4">4組</option>
+                            <option value="5">5組</option>
+                            <option value="6">6組</option>
+                            <option value="7">7組</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">出席番号</label>
+                        <input id="number-input" type="number" min="1" max="45" inputmode="numeric" required placeholder="1" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-orange-400">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">氏名（ローマ字または漢字）</label>
+                    <input id="name-input" type="text" required placeholder="例：Yoshitsugu Harumi" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-orange-400">
+                </div>
+                <button type="submit" class="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black py-3 rounded-2xl shadow-lg shadow-orange-200 transition transform active:scale-95">
+                    ニンジン育成をはじめる
+                </button>
+            </form>
+        </section>
+
+        <!-- メインアプリ画面 -->
+        <section id="app-view" class="hidden space-y-6">
+
+            <!-- ステータス＆ニンジン育成カード -->
+            <div class="glass-card rounded-3xl p-5 sm:p-6 shadow-lg">
+                <div class="flex flex-col sm:flex-row items-center gap-6">
+                    <!-- ニンジン画像 -->
+                    <div class="flex-shrink-0 text-center">
+                        <div id="carrot-sprite" class="sprite-container"></div>
+                        <div class="mt-2 inline-flex items-center gap-1.5 bg-orange-100 text-orange-800 px-3 py-1 rounded-full text-xs font-black">
+                            <span>Lv.<span id="user-stage">1</span></span>
+                        </div>
+                    </div>
+
+                    <!-- ユーザー情報＆EXPバー -->
+                    <div class="flex-1 w-full space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-bold text-slate-400" id="user-class-label">1年1組 1番</div>
+                                <h2 class="text-2xl font-black text-slate-800" id="user-name-label">ユーザー名</h2>
+                            </div>
+                            <div class="flex items-center gap-2 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-2xl">
+                                <span class="text-lg">🔥</span>
+                                <div>
+                                    <div class="text-[10px] font-bold text-amber-700 leading-none">連続ログイン</div>
+                                    <div class="text-sm font-black text-amber-900 leading-tight"><span id="user-streak">1</span> 日目</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 経験値ゲージ -->
+                        <div>
+                            <div class="flex justify-between text-xs font-bold mb-1">
+                                <span class="text-orange-600">EXP: <span id="user-exp">0</span></span>
+                                <span class="text-slate-500">次のレベルまであと <span id="exp-to-next">100</span> EXP</span>
+                            </div>
+                            <div class="w-full h-3.5 bg-orange-100 rounded-full overflow-hidden p-0.5">
+                                <div id="exp-bar" class="h-full bg-gradient-to-r from-orange-400 to-amber-500 rounded-full transition-all duration-500" style="width: 0%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- 統計ミニカード -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100 text-center">
+                                <div class="text-[11px] font-bold text-slate-400">累計音読回数</div>
+                                <div class="text-lg font-black text-slate-700"><span id="total-reads">0</span> <span class="text-xs font-bold">回</span></div>
+                            </div>
+                            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100 text-center">
+                                <div class="text-[11px] font-bold text-slate-400">自己ベストスコア</div>
+                                <div class="text-lg font-black text-orange-600"><span id="best-score">0</span> <span class="text-xs font-bold">%</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 教材選択＆音読カード -->
+            <div class="glass-card rounded-3xl p-5 sm:p-6 shadow-lg space-y-5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">教材名</label>
+                        <select id="textbook-select" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-orange-400"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">単元（Lesson）</label>
+                        <select id="lesson-select" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-orange-400"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">課（Part）</label>
+                        <select id="part-select" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-orange-400"></select>
+                    </div>
+                </div>
+
+                <!-- 英文表示＆お手本再生エリア -->
+                <div class="bg-orange-50/70 border border-orange-200 rounded-2xl p-4 sm:p-5 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-orange-700"><i class="fa-solid fa-book-open mr-1"></i>音読する英文</span>
+                        <button id="play-model-btn" type="button" class="text-xs font-bold bg-white hover:bg-orange-100 text-orange-600 border border-orange-200 px-3 py-1 rounded-full transition">
+                            <i class="fa-solid fa-volume-high mr-1"></i>お手本を聞く
+                        </button>
+                    </div>
+                    <p id="target-text" class="text-base sm:text-lg font-bold text-slate-800 leading-relaxed">
+                        Hello, everyone. I like carrots very much.
+                    </p>
+                </div>
+
+                <!-- 録音ボタンエリア（MediaRecorder対応：GAS上でも動作） -->
+                <div class="flex flex-col items-center gap-3 pt-2">
+                    <div class="w-full max-w-xl bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                        <div class="text-xs font-bold text-slate-600 flex items-center justify-between">
+                            <span><i class="fa-solid fa-microphone-lines mr-1 text-orange-500"></i>音読録音（自分の声を聞き直せます）</span>
+                            <span id="record-status" class="text-slate-400">待機中</span>
+                        </div>
+                        <div class="flex items-center justify-center gap-3">
+                            <button id="record-start-btn" type="button" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-black py-2.5 px-4 rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-circle"></i>録音開始
+                            </button>
+                            <button id="record-stop-btn" type="button" disabled class="flex-1 bg-rose-400 hover:bg-rose-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black py-2.5 px-4 rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-square"></i>録音終了
+                            </button>
+                        </div>
+                        <!-- GASのiframe等でPermission deniedになる環境向けのフォールバック録音 -->
+                        <div id="native-record-fallback" class="hidden pt-1">
+                            <label class="w-full cursor-pointer bg-amber-500 hover:bg-amber-600 text-white font-black py-2.5 px-4 rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-microphone"></i>端末のマイクで録音 / 音声を選択
+                                <input id="native-audio-input" type="file" accept="audio/*" capture="microphone" class="hidden">
+                            </label>
+                            <p class="text-[11px] text-slate-500 text-center mt-1.5">※ブラウザ制限により標準録音モードに切り替えました。録音すると自動で採点されます。</p>
+                        </div>
+                        <div id="audio-playback-area" class="hidden pt-1">
+                            <audio id="recorded-audio" controls class="w-full h-10"></audio>
+                        </div>
+                    </div>
+
+                    <!-- テスト用：評価画面のプレビューボタン（管理者のみ表示） -->
+                    <button id="demo-eval-btn" type="button" class="hidden px-4 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium transition border border-slate-200">
+                        <i class="fa-solid fa-eye mr-1"></i>評価画面をテスト表示
+                    </button>
+                </div>
+
+                <!-- 評価結果エリア -->
+                <div id="result-area" class="hidden border-t border-orange-100 pt-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-orange-50 to-amber-50 p-4 rounded-2xl border border-orange-200">
+                        <div class="flex items-center gap-4">
+                            <div class="text-center">
+                                <div class="text-[10px] font-bold text-slate-500">スコア</div>
+                                <div class="text-3xl font-black text-orange-600"><span id="score-value">0</span>%</div>
+                            </div>
+                            <div class="h-10 w-px bg-orange-200"></div>
+                            <div>
+                                <div id="result-comment" class="text-sm font-black text-slate-800">ナイスチャレンジ！</div>
+                                <div class="text-xs font-bold text-amber-700 mt-0.5">+<span id="gained-exp">0</span> EXP 獲得！</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200">
+                        <div class="text-xs font-bold text-slate-400 mb-1.5">
+                            認識された英文 <span class="text-red-600 font-bold">（誤認識・不一致の単語は赤字・太字で表示）</span>
+                        </div>
+                        <p id="recognized-text" class="text-sm sm:text-base leading-relaxed text-slate-700"></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- フッター -->
+    <footer class="text-center py-6 text-xs text-slate-400 font-medium">
+        Carrot Speak - 毎日コツコツ、英語とニンジンを育てよう 🥕
+    </footer>
+
+    <!-- カスタム通知モーダル -->
+    <div id="custom-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl space-y-4">
+            <div id="modal-emoji" class="text-5xl">🎉</div>
+            <h3 id="modal-title" class="text-xl font-black text-slate-800">レベルアップ！</h3>
+            <p id="modal-message" class="text-sm text-slate-600 leading-relaxed"></p>
+            <button id="modal-close-btn" type="button" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-black py-2.5 rounded-2xl transition">
+                OK
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 設定・グローバル変数・ヘルパー関数
+        // ==========================================
+        const GAS_WEBHOOK_URL = "https://script.google.com/a/macros/yamagataps.jp/s/AKfycbwQ3XJAF7_D14L1IVjAA0wcM0P2-0suW2c4MRMDpVUhMAyvJJe_Owu5CXm1KQVgdQ2w/exec"; // 外部公開時のみGASの/exec URLを入れる
+        const STORAGE_KEY = "carrot_speak_user_v1";
+        let currentUser = null;
+        let scriptsData = [];
+
+        const FALLBACK_SCRIPTS = [
+            { textbook: "サンプル教材", lesson: "Lesson 1", part: "Part 1", script: "Hello, everyone. I am happy to be here today. Let's practice English together." },
+            { textbook: "サンプル教材", lesson: "Lesson 1", part: "Part 2", script: "Every morning, I read English aloud for ten minutes to improve my speaking skills." },
+            { textbook: "サンプル教材", lesson: "Lesson 2", part: "Part 1", script: "If you keep practicing every day, your English will grow just like a strong carrot." }
+        ];
+
+        function getTodayStr() {
+            const d = new Date();
+            return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        }
+
+        function daysBetween(dateStr1, dateStr2) {
+            if (!dateStr1 || !dateStr2) return 0;
+            const d1 = new Date(dateStr1 + "T00:00:00");
+            const d2 = new Date(dateStr2 + "T00:00:00");
+            return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+        }
+
+        function getStageFromExp(exp) {
+            return Math.min(30, Math.floor(exp / 100) + 1);
+        }
+
+        function updateSprite(stage) {
+            const sprite = document.getElementById("carrot-sprite");
+            if (!sprite) return;
+            const idx = Math.max(0, Math.min(29, stage - 1));
+            const col = idx % 6;
+            const row = Math.floor(idx / 6);
+            sprite.style.backgroundPosition = `${col * 20}% ${row * 25}%`;
+        }
+
+        function showModal(emoji, title, message) {
+            const modal = document.getElementById("custom-modal");
+            document.getElementById("modal-emoji").textContent = emoji;
+            document.getElementById("modal-title").textContent = title;
+            document.getElementById("modal-message").textContent = message;
+            modal.classList.remove("hidden");
+        }
+
+        document.getElementById("modal-close-btn").addEventListener("click", () => {
+            document.getElementById("custom-modal").classList.add("hidden");
+        });
+
+        function playSound(type) {
+            try {
+                if (typeof Tone === "undefined") return;
+                const synth = new Tone.Synth().toDestination();
+                if (type === "success" || type === "levelup") {
+                    synth.triggerAttackRelease("C5", "16n");
+                    setTimeout(() => synth.triggerAttackRelease("E5", "16n"), 100);
+                    setTimeout(() => synth.triggerAttackRelease("G5", "8n"), 200);
+                } else {
+                    synth.triggerAttackRelease("A3", "8n");
+                }
+            } catch (e) {}
+        }
+
+        function fireConfetti() {
+            try {
+                if (typeof confetti === "function") {
+                    confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } });
+                }
+            } catch (e) {}
+        }
+
+        function saveUserLocal() {
+            if (!currentUser) return;
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(currentUser));
+            } catch (e) {}
+        }
+
+        function syncUserToGAS(extra = {}) {
+            if (!currentUser) return;
+            const payload = {
+                grade: currentUser.grade,
+                classNum: currentUser.classNum,
+                number: currentUser.number,
+                name: currentUser.name,
+                stage: currentUser.stage,
+                exp: currentUser.exp,
+                totalReads: currentUser.totalReads,
+                bestScore: currentUser.bestScore,
+                streak: currentUser.streak,
+                textbook: extra.textbook || "",
+                lesson: extra.lesson || "",
+                part: extra.part || "",
+                score: extra.score ?? ""
+            };
+            if (GAS_WEBHOOK_URL) {
+                fetch(GAS_WEBHOOK_URL, {
+                    method: "POST",
+                    mode: "no-cors",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify(payload)
+                }).catch(() => {});
+            }
+        }
+
+        function renderUserUI() {
+            if (!currentUser) return;
+            document.getElementById("login-view").classList.add("hidden");
+            document.getElementById("app-view").classList.remove("hidden");
+            document.getElementById("logout-btn").classList.remove("hidden");
+
+            document.getElementById("user-class-label").textContent = `${currentUser.grade}年${currentUser.classNum}組 ${currentUser.number}番`;
+            document.getElementById("user-name-label").textContent = currentUser.name;
+            document.getElementById("user-stage").textContent = currentUser.stage;
+            document.getElementById("user-streak").textContent = currentUser.streak;
+            document.getElementById("user-exp").textContent = currentUser.exp;
+            const nextExp = currentUser.exp % 100;
+            document.getElementById("exp-to-next").textContent = 100 - nextExp;
+            document.getElementById("exp-bar").style.width = `${nextExp}%`;
+            document.getElementById("total-reads").textContent = currentUser.totalReads;
+            document.getElementById("best-score").textContent = currentUser.bestScore;
+            updateSprite(currentUser.stage);
+        }
+
+        // ログイン・ユーザー登録処理
+        document.getElementById("login-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const grade = document.getElementById("grade-input").value;
+            const classNum = document.getElementById("class-input").value;
+            const number = document.getElementById("number-input").value.trim();
+            const name = document.getElementById("name-input").value.trim();
+            if (!number || !name) return;
+
+            const today = getTodayStr();
+            currentUser = {
+                grade, classNum, number, name,
+                exp: 0, stage: 1, totalReads: 0, bestScore: 0,
+                streak: 1, lastLogin: today
+            };
+            saveUserLocal();
+            renderUserUI();
+            syncUserToGAS();
+            playSound("success");
+        });
+
+        // 切替（ログアウト）処理
+        document.getElementById("logout-btn").addEventListener("click", () => {
+            currentUser = null;
+            document.getElementById("app-view").classList.add("hidden");
+            document.getElementById("logout-btn").classList.add("hidden");
+            document.getElementById("login-view").classList.remove("hidden");
+        });
+
+        // 教材読み込み＆プルダウン連動
+        function populateSelectors() {
+            const tbSel = document.getElementById("textbook-select");
+            const lsSel = document.getElementById("lesson-select");
+            const ptSel = document.getElementById("part-select");
+            const targetEl = document.getElementById("target-text");
+
+            const naturalSort = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+
+            const textbooks = [...new Set(scriptsData.map(d => d.textbook))].sort(naturalSort);
+            tbSel.innerHTML = textbooks.map(t => `<option value="${t}">${t}</option>`).join("");
+
+            function updateLessons() {
+                const lessons = [...new Set(scriptsData.filter(d => d.textbook === tbSel.value).map(d => d.lesson))].sort(naturalSort);
+                lsSel.innerHTML = lessons.map(l => `<option value="${l}">${l}</option>`).join("");
+                updateParts();
+            }
+
+            function updateParts() {
+                const parts = scriptsData
+                    .filter(d => d.textbook === tbSel.value && d.lesson === lsSel.value)
+                    .map(p => p.part);
+                const uniqueParts = [...new Set(parts)].sort(naturalSort);
+                ptSel.innerHTML = uniqueParts.map(p => `<option value="${p}">${p}</option>`).join("");
+                updateScriptText();
+            }
+
+            function updateScriptText() {
+                const found = scriptsData.find(d => d.textbook === tbSel.value && d.lesson === lsSel.value && d.part === ptSel.value);
+                targetEl.textContent = found ? found.script : "";
+            }
+
+            tbSel.onchange = updateLessons;
+            lsSel.onchange = updateParts;
+            ptSel.onchange = updateScriptText;
+            updateLessons();
+        }
+
+        function loadScripts() {
+            // GAS環境ならgoogle.script.runで直接取得
+            if (typeof google !== "undefined" && google.script && google.script.run) {
+                google.script.run
+                    .withSuccessHandler((data) => {
+                        scriptsData = (data && data.length > 0) ? data : FALLBACK_SCRIPTS;
+                        populateSelectors();
+                    })
+                    .withFailureHandler(() => {
+                        scriptsData = FALLBACK_SCRIPTS;
+                        populateSelectors();
+                    })
+                    .getScriptsData();
+                return;
+            }
+            // プレビュー・外部環境はサンプル英文を表示
+            scriptsData = FALLBACK_SCRIPTS;
+            populateSelectors();
+        }
+
+        // お手本音声の再生
+        document.getElementById("play-model-btn").addEventListener("click", () => {
+            const text = document.getElementById("target-text").textContent.trim();
+            if (!text || !("speechSynthesis" in window)) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = "en-US";
+            utter.rate = 0.9;
+            window.speechSynthesis.speak(utter);
+        });
+
+        // 採点処理
+        function normalizeWord(w) {
+            return w.toLowerCase().replace(/[^a-z0-9']/g, "");
+        }
+
+        function evaluateReading(spokenText) {
+            if (!currentUser) return;
+            const targetText = document.getElementById("target-text").textContent.trim();
+            const targetWords = targetText.split(/\s+/).filter(Boolean);
+            const spokenWords = spokenText.split(/\s+/).filter(Boolean);
+            const targetNormSet = new Set(targetWords.map(normalizeWord));
+
+            let matched = 0;
+            const spokenNormSet = new Set(spokenWords.map(normalizeWord));
+            targetWords.forEach(w => {
+                if (spokenNormSet.has(normalizeWord(w))) matched++;
+            });
+
+            const score = targetWords.length > 0 ? Math.round((matched / targetWords.length) * 100) : 0;
+            const gainedExp = Math.max(10, Math.round(score * 0.5));
+            const oldStage = currentUser.stage;
+
+            currentUser.exp += gainedExp;
+            currentUser.stage = getStageFromExp(currentUser.exp);
+            currentUser.totalReads += 1;
+            if (score > currentUser.bestScore) currentUser.bestScore = score;
+            saveUserLocal();
+            renderUserUI();
+
+            syncUserToGAS({
+                textbook: document.getElementById("textbook-select").value,
+                lesson: document.getElementById("lesson-select").value,
+                part: document.getElementById("part-select").value,
+                score
+            });
+
+            // 結果表示
+            document.getElementById("result-area").classList.remove("hidden");
+            document.getElementById("score-value").textContent = score;
+            document.getElementById("gained-exp").textContent = gainedExp;
+            document.getElementById("result-comment").textContent =
+                score >= 90 ? "すばらしい発音です！完璧に近い！" :
+                score >= 70 ? "とっても上手！その調子！" :
+                "ナイスチャレンジ！お手本を聞いてもう一度挑戦しよう！";
+
+            const html = spokenWords.map(w => {
+                const ok = targetNormSet.has(normalizeWord(w));
+                return ok ? `<span>${w}</span>` : `<span class="text-red-600 font-bold">${w}</span>`;
+            }).join(" ");
+            document.getElementById("recognized-text").innerHTML = html;
+
+            if (currentUser.stage > oldStage) {
+                playSound("levelup");
+                fireConfetti();
+                showModal("🎉", "レベルアップ！", `おめでとう！ニンジンが Lv.${currentUser.stage} に成長しました！`);
+            } else {
+                playSound("success");
+            }
+        }
+
+        // 保存済みユーザーがいれば自動ログイン
+        try {
+            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+            if (saved && saved.name) {
+                const today = getTodayStr();
+                const diff = daysBetween(saved.lastLogin, today);
+                if (diff === 1) saved.streak = (saved.streak || 1) + 1;
+                else if (diff > 1) saved.streak = 1;
+                saved.lastLogin = today;
+                currentUser = saved;
+                saveUserLocal();
+                renderUserUI();
+            }
+        } catch (e) {}
+
+        // ==========================================
+        // 音声録音（MediaRecorder：GAS上でも動作）
+        // ==========================================
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let audioStream = null;
+        const recordStartBtn = document.getElementById('record-start-btn');
+        const recordStopBtn = document.getElementById('record-stop-btn');
+        const recordStatus = document.getElementById('record-status');
+        const audioPlaybackArea = document.getElementById('audio-playback-area');
+        const recordedAudio = document.getElementById('recorded-audio');
+
+        if (recordStartBtn && recordStopBtn) {
+            recordStartBtn.addEventListener('click', async () => {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showModal('⚠️', '非対応ブラウザ', 'お使いのブラウザは音声録音に対応していません。Chrome または Safari をご利用ください。');
+                    return;
+                }
+                try {
+                    audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    audioChunks = [];
+                    mediaRecorder = new MediaRecorder(audioStream);
+
+                    mediaRecorder.ondataavailable = (event) => {
+                        if (event.data && event.data.size > 0) {
+                            audioChunks.push(event.data);
+                        }
+                    };
+
+                    mediaRecorder.onstop = () => {
+                        const mimeType = mediaRecorder.mimeType || 'audio/webm';
+                        const audioBlob = new Blob(audioChunks, { type: mimeType });
+                        const audioUrl = URL.createObjectURL(audioBlob);
+                        recordedAudio.src = audioUrl;
+                        audioPlaybackArea.classList.remove('hidden');
+                        if (audioStream) {
+                            audioStream.getTracks().forEach(track => track.stop());
+                        }
+                        // 録音した音声を自動で文字起こし＆採点
+                        transcribeAndEvaluate(audioBlob, mimeType);
+                    };
+
+                    mediaRecorder.start();
+                    recordStartBtn.disabled = true;
+                    recordStartBtn.classList.add('opacity-50');
+                    recordStopBtn.disabled = false;
+                    recordStatus.textContent = '録音中…';
+                } catch (err) {
+                    console.warn('録音エラー:', err);
+                    const fallback = document.getElementById('native-record-fallback');
+                    if (fallback) fallback.classList.remove('hidden');
+                    recordStatus.textContent = '下の「端末のマイクで録音」を使ってください';
+                    showModal('💡', '標準録音モードに切り替えました', 'GASの制限で直接録音がブロックされたため（' + (err.message || err.name) + '）、下の「端末のマイクで録音」ボタンを表示しました。そちらから録音すると自動で文字起こし・採点されます！');
+                }
+            });
+
+            recordStopBtn.addEventListener('click', () => {
+                if (mediaRecorder && mediaRecorder.state === 'recording') {
+                    mediaRecorder.stop();
+                }
+                recordStartBtn.disabled = false;
+                recordStartBtn.classList.remove('opacity-50');
+                recordStopBtn.disabled = true;
+            });
+        }
+
+        // フォールバック：端末標準の録音・音声ファイル選択からの自動文字起こし＆採点
+        const nativeAudioInput = document.getElementById('native-audio-input');
+        if (nativeAudioInput) {
+            nativeAudioInput.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const audioUrl = URL.createObjectURL(file);
+                recordedAudio.src = audioUrl;
+                audioPlaybackArea.classList.remove('hidden');
+                transcribeAndEvaluate(file, file.type || 'audio/mp4');
+                e.target.value = '';
+            });
+        }
+
+        // 録音した音声BlobをBase64に変換し、Gemini APIで自動文字起こし→採点
+        async function transcribeAndEvaluate(audioBlob, mimeType) {
+            recordStatus.textContent = 'AIが文字起こし・採点中…';
+            try {
+                const base64Audio = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        const result = reader.result || '';
+                        resolve(String(result).split(',')[1] || '');
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(audioBlob);
+                });
+
+                const cleanMime = (mimeType || 'audio/webm').split(';')[0];
+                let transcript = '';
+
+                // GAS環境ならサーバー側（Code.gs）経由で安全にGemini APIを呼び出す
+                if (typeof google !== 'undefined' && google.script && google.script.run) {
+                    transcript = await new Promise((resolve, reject) => {
+                        google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject)
+                            .transcribeAudio(base64Audio, cleanMime);
+                    });
+                } else {
+                    if (!GAS_WEBHOOK_URL) {
+                        throw new Error('GAS_WEBHOOK_URL が設定されていません。');
+                    }
+                    const response = await fetch(GAS_WEBHOOK_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            action: 'transcribe',
+                            base64Audio: base64Audio,
+                            mimeType: cleanMime
+                        })
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`APIエラー (${response.status})`);
+                    }
+
+                    const result = await response.json();
+                    if (result.error) {
+                        throw new Error(result.error);
+                    }
+                    transcript = (result.transcript || '').trim();
+                }
+
+                if (!transcript) {
+                    recordStatus.textContent = '音声を認識できませんでした';
+                    showModal('💡', '文字起こしできませんでした', 'もう少しはっきり話してから、もう一度録音してみてください。');
+                    return;
+                }
+
+                recordStatus.textContent = '自動採点完了！再生できます';
+                evaluateReading(transcript);
+            } catch (err) {
+                console.warn('文字起こしエラー:', err);
+                recordStatus.textContent = '録音完了';
+                showModal('⚠️', '自動文字起こしに失敗しました', '録音した音声はそのまま再生できます。通信環境やAPIキーの設定をご確認ください。(' + (err.message || err) + ')');
+            }
+        }
+
+        // ==========================================
+        // 管理者用：テスト表示ボタンの切り替え＆実行
+        // ==========================================
+        const carrotLogoBtn = document.getElementById('carrot-logo-btn');
+        const schoolBadgeBtn = document.getElementById('school-badge-btn');
+        const demoEvalBtn = document.getElementById('demo-eval-btn');
+        let carrotTapCount = 0;
+        let carrotTapTimer = null;
+
+        if (carrotLogoBtn && schoolBadgeBtn && demoEvalBtn) {
+            carrotLogoBtn.addEventListener('click', () => {
+                carrotTapCount++;
+                clearTimeout(carrotTapTimer);
+                // 3秒以内であればカウントを維持
+                carrotTapTimer = setTimeout(() => {
+                    carrotTapCount = 0;
+                }, 3000);
+            });
+
+            schoolBadgeBtn.addEventListener('click', () => {
+                if (carrotTapCount === 3) {
+                    carrotTapCount = 0;
+                    clearTimeout(carrotTapTimer);
+                    const isHidden = demoEvalBtn.classList.toggle('hidden');
+                    playSound(isHidden ? 'devolve' : 'success');
+                } else {
+                    carrotTapCount = 0;
+                    clearTimeout(carrotTapTimer);
+                }
+            });
+
+            demoEvalBtn.addEventListener('click', () => {
+                if (!currentUser) return;
+                const words = document.getElementById('target-text').textContent.split(/\s+/).filter(Boolean);
+                const demoWords = [...words];
+                if (demoWords.length > 2) demoWords[1] = 'wrongword';
+                if (demoWords.length > 5) demoWords[4] = 'mistake';
+                evaluateReading(demoWords.join(' '));
+            });
+        }
+
+        // 初期化
+        loadScripts();
+    </script>
+</body>
+</html>
