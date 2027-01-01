@@ -447,8 +447,15 @@
                 String(saved.name).trim() === name
             ) {
                 const diff = daysBetween(saved.lastLogin, today);
-                if (diff === 1) saved.streak = (saved.streak || 1) + 1;
-                else if (diff > 1) saved.streak = 1;
+                if (diff === 1) {
+                    saved.streak = (saved.streak || 1) + 1;
+                    saved.exp = (saved.exp || 0) + 5; // 連続ログインボーナス
+                    saved.stage = getStageFromExp(saved.exp);
+                } else if (diff > 1) {
+                    saved.streak = 1;
+                    saved.exp = Math.max(0, (saved.exp || 0) - 15); // 未ログインペナルティ
+                    saved.stage = getStageFromExp(saved.exp);
+                }
                 saved.lastLogin = today;
                 currentUser = saved;
             } else {
@@ -581,13 +588,17 @@
             });
 
             const score = targetWords.length > 0 ? Math.round((matched / targetWords.length) * 100) : 0;
-            const gainedExp = Math.max(10, Math.round(score * 0.5));
+            const isHighScore = score > currentUser.bestScore;
+            const isHighPoint = score >= 80;
+            let gainedExp = 20; // 基本の音読
+            if (isHighScore) gainedExp += 5; // ハイスコア更新
+            if (isHighPoint) gainedExp += 5; // 高得点
             const oldStage = currentUser.stage;
 
             currentUser.exp += gainedExp;
             currentUser.stage = getStageFromExp(currentUser.exp);
             currentUser.totalReads += 1;
-            if (score > currentUser.bestScore) currentUser.bestScore = score;
+            if (isHighScore) currentUser.bestScore = score;
             saveUserLocal();
             renderUserUI();
 
@@ -628,8 +639,15 @@
             if (saved && saved.name) {
                 const today = getTodayStr();
                 const diff = daysBetween(saved.lastLogin, today);
-                if (diff === 1) saved.streak = (saved.streak || 1) + 1;
-                else if (diff > 1) saved.streak = 1;
+                if (diff === 1) {
+                    saved.streak = (saved.streak || 1) + 1;
+                    saved.exp = (saved.exp || 0) + 5; // 連続ログインボーナス
+                    saved.stage = getStageFromExp(saved.exp);
+                } else if (diff > 1) {
+                    saved.streak = 1;
+                    saved.exp = Math.max(0, (saved.exp || 0) - 15); // 未ログインペナルティ
+                    saved.stage = getStageFromExp(saved.exp);
+                }
                 saved.lastLogin = today;
                 currentUser = saved;
                 saveUserLocal();
