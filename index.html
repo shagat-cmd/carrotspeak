@@ -379,17 +379,20 @@
             const payload = {
                 grade: currentUser.grade,
                 classNum: currentUser.classNum,
+                className: currentUser.classNum,
                 number: currentUser.number,
                 name: currentUser.name,
                 stage: currentUser.stage,
                 exp: currentUser.exp,
                 totalReads: currentUser.totalReads,
+                totalReadings: currentUser.totalReads,
                 bestScore: currentUser.bestScore,
                 streak: currentUser.streak,
                 textbook: extra.textbook || "",
                 lesson: extra.lesson || "",
                 part: extra.part || "",
-                score: extra.score ?? ""
+                score: extra.score ?? "",
+                lastScore: extra.score ?? ""
             };
             if (GAS_WEBHOOK_URL) {
                 fetch(GAS_WEBHOOK_URL, {
