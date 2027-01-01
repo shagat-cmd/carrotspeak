@@ -261,6 +261,7 @@
                             <div>
                                 <div id="result-comment" class="text-sm font-black text-slate-800">ナイスチャレンジ！</div>
                                 <div class="text-xs font-bold text-amber-700 mt-0.5">+<span id="gained-exp">0</span> EXP 獲得！</div>
+                                <div id="exp-breakdown" class="text-[11px] font-medium text-amber-600 mt-0.5"></div>
                             </div>
                         </div>
                     </div>
@@ -591,8 +592,15 @@
             const isHighScore = score > currentUser.bestScore;
             const isHighPoint = score >= 80;
             let gainedExp = 20; // 基本の音読
-            if (isHighScore) gainedExp += 5; // ハイスコア更新
-            if (isHighPoint) gainedExp += 5; // 高得点
+            const expDetails = ["基本音読 +20"];
+            if (isHighScore) {
+                gainedExp += 5; // ハイスコア更新
+                expDetails.push("ハイスコア更新 +5");
+            }
+            if (isHighPoint) {
+                gainedExp += 5; // 高得点
+                expDetails.push("高得点 +5");
+            }
             const oldStage = currentUser.stage;
 
             currentUser.exp += gainedExp;
@@ -613,6 +621,7 @@
             document.getElementById("result-area").classList.remove("hidden");
             document.getElementById("score-value").textContent = score;
             document.getElementById("gained-exp").textContent = gainedExp;
+            document.getElementById("exp-breakdown").textContent = `（${expDetails.join(" / ")}）`;
             document.getElementById("result-comment").textContent =
                 score >= 90 ? "すばらしい発音です！完璧に近い！" :
                 score >= 70 ? "とっても上手！その調子！" :
