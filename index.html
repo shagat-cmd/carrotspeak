@@ -502,6 +502,26 @@
                     .getScriptsData();
                 return;
             }
+            // GitHub Pages等の外部環境ならGAS_WEBHOOK_URLからJSON取得
+            if (GAS_WEBHOOK_URL) {
+                fetch(GAS_WEBHOOK_URL + "?action=scripts", { redirect: "follow" })
+                    .then((res) => res.json())
+                    .then((json) => {
+                        const list = (json && Array.isArray(json.scripts)) ? json.scripts : [];
+                        scriptsData = list.length > 0 ? list.map(item => ({
+                            textbook: item.textbook || "",
+                            lesson: item.lesson || "",
+                            part: item.part || "",
+                            script: item.script || item.text || ""
+                        })) : FALLBACK_SCRIPTS;
+                        populateSelectors();
+                    })
+                    .catch(() => {
+                        scriptsData = FALLBACK_SCRIPTS;
+                        populateSelectors();
+                    });
+                return;
+            }
             // プレビュー・外部環境はサンプル英文を表示
             scriptsData = FALLBACK_SCRIPTS;
             populateSelectors();
@@ -704,6 +724,7 @@
                     }
                     const response = await fetch(GAS_WEBHOOK_URL, {
                         method: 'POST',
+                        redirect: 'follow',
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify({
                             action: 'transcribe',
