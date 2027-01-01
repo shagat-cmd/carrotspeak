@@ -591,8 +591,9 @@
             const score = targetWords.length > 0 ? Math.round((matched / targetWords.length) * 100) : 0;
             const isHighScore = score > currentUser.bestScore;
             const isHighPoint = score >= 80;
-            let gainedExp = 20; // 基本の音読
-            const expDetails = ["基本音読 +20"];
+            const baseExp = score < 30 ? 5 : (score < 60 ? 10 : 20); // 基本の音読（30%未満は+5、60%未満は+10、60%以上は+20）
+            let gainedExp = baseExp;
+            const expDetails = [`基本音読 +${baseExp}`];
             if (isHighScore) {
                 gainedExp += 5; // ハイスコア更新
                 expDetails.push("ハイスコア更新 +5");
