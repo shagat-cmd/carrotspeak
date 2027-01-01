@@ -433,11 +433,32 @@
             if (!number || !name) return;
 
             const today = getTodayStr();
-            currentUser = {
-                grade, classNum, number, name,
-                exp: 0, stage: 1, totalReads: 0, bestScore: 0,
-                streak: 1, lastLogin: today
-            };
+            let saved = null;
+            try {
+                saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+            } catch (err) {}
+
+            // 年次・クラス・出席番号・氏名がすべて一致した場合のみ引き継いで累積
+            if (
+                saved &&
+                String(saved.grade) === String(grade) &&
+                String(saved.classNum) === String(classNum) &&
+                String(saved.number).trim() === number &&
+                String(saved.name).trim() === name
+            ) {
+                const diff = daysBetween(saved.lastLogin, today);
+                if (diff === 1) saved.streak = (saved.streak || 1) + 1;
+                else if (diff > 1) saved.streak = 1;
+                saved.lastLogin = today;
+                currentUser = saved;
+            } else {
+                // 氏名が異なるなど、いずれか1つでも一致しない場合はゼロからスタート
+                currentUser = {
+                    grade, classNum, number, name,
+                    exp: 0, stage: 1, totalReads: 0, bestScore: 0,
+                    streak: 1, lastLogin: today
+                };
+            }
             saveUserLocal();
             renderUserUI();
             syncUserToGAS();
